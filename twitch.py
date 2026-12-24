@@ -3,44 +3,31 @@ import requests
 import os
 import time
 from twitch_auth import (
-    getTokens, refreshTokens, saveTokens, loadTokens
+    getTokens, refreshTokens, saveTokens, loadTokens, getStreams
 )
 
 from dotenv import load_dotenv
 
-def getStreams(ACCESS_TOKEN, CLIENT_ID):
-    try: 
-        return requests.get(
-                    "https://api.twitch.tv/helix/streams",
-                    headers={
-                        "Authorization": f"Bearer {ACCESS_TOKEN}",
-                        "Client-Id": CLIENT_ID,
-                    },
-                    params=payload
-                )
-    except requests.RequestException:
-        return None
-
 load_dotenv()
 
 CLIENT_ID = os.getenv('CLIENT_ID')
+# Get the path to the directory of the script
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+# Create the path for the json where tokens will be saved
 TOKENS_PATH = os.path.join(SCRIPT_DIR, "tokens.json")
 tokens = None
 
-if os.path.exists(TOKENS_PATH):
+try:
     tokens = loadTokens(TOKENS_PATH)
-else:
+except FileNotFoundError:
     tokens = getTokens(CLIENT_ID)
     saveTokens(tokens, TOKENS_PATH)
 
 STREAMER_NAME = os.getenv("STREAMER_NAME")
 
-payload = {"user_login" : STREAMER_NAME, "type" : "live"}
-
 while(True):
     # Get the streams of a specific streamer
-    response = getStreams(tokens["access_token"], CLIENT_ID)
+    response = getStreams(tokens["access_token"], CLIENT_ID, STREAMER_NAME)
 
     if(response is not None):
         # If the access token expires, renew it
@@ -49,7 +36,7 @@ while(True):
             if tokens is None:
                 tokens = getTokens(CLIENT_ID)
             saveTokens(tokens, TOKENS_PATH)
-            response = getStreams(tokens["access_token"], CLIENT_ID)
+            response = getStreams(tokens["access_token"], CLIENT_ID, STREAMER_NAME)
     
         data = response.json()
         # If the streamer has at least 1 live stream, open it
